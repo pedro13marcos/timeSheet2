@@ -83,7 +83,7 @@ export default async function handler(req, res) {
                 if (ambients.length === 0) {
                     const { rows: newAmb } = await sql`
                         INSERT INTO ambientes (nome, criador_id, funcionarios_config, fechamentos_config)
-                        VALUES (${`${user.nome}'s Ambient`}, ${user.id}, ${JSON.stringify(DEFAULT_EMPLOYEES)}::jsonb, ${JSON.stringify(DEFAULT_CLOSINGS)}::jsonb)
+                        VALUES (${`${user.nome}'s Ambient`}, ${user.id}, '[]'::jsonb, ${JSON.stringify(DEFAULT_CLOSINGS)}::jsonb)
                         RETURNING id, nome;
                     `;
                     await sql`
@@ -148,35 +148,17 @@ export default async function handler(req, res) {
                 `;
                 const newUser = inserted[0];
 
-                let activeAmbId;
-                // Claim unclaimed Main Ambient (id=1) for the first real user who registers
-                const { rows: mainAmb } = await sql`SELECT id, criador_id, nome FROM ambientes WHERE id = 1;`;
-                if (mainAmb.length > 0 && mainAmb[0].criador_id === null) {
-                    const finalName = ambienteNome || mainAmb[0].nome || 'Main Ambient';
-                    await sql`
-                        UPDATE ambientes
-                        SET criador_id = ${newUser.id}, nome = ${finalName}
-                        WHERE id = 1;
-                    `;
-                    await sql`
-                        INSERT INTO membros_ambiente (ambiente_id, usuario_id, role)
-                        VALUES (1, ${newUser.id}, 'admin')
-                        ON CONFLICT (ambiente_id, usuario_id) DO NOTHING;
-                    `;
-                    activeAmbId = 1;
-                } else {
-                    const finalName = ambienteNome || `${newUser.nome}'s Ambient`;
-                    const { rows: createdAmb } = await sql`
-                        INSERT INTO ambientes (nome, criador_id, funcionarios_config, fechamentos_config)
-                        VALUES (${finalName}, ${newUser.id}, ${JSON.stringify(DEFAULT_EMPLOYEES)}::jsonb, ${JSON.stringify(DEFAULT_CLOSINGS)}::jsonb)
-                        RETURNING id;
-                    `;
-                    activeAmbId = createdAmb[0].id;
-                    await sql`
-                        INSERT INTO membros_ambiente (ambiente_id, usuario_id, role)
-                        VALUES (${activeAmbId}, ${newUser.id}, 'admin');
-                    `;
-                }
+                const finalName = ambienteNome || `${newUser.nome}'s Ambient`;
+                const { rows: createdAmb } = await sql`
+                    INSERT INTO ambientes (nome, criador_id, funcionarios_config, fechamentos_config)
+                    VALUES (${finalName}, ${newUser.id}, '[]'::jsonb, ${JSON.stringify(DEFAULT_CLOSINGS)}::jsonb)
+                    RETURNING id;
+                `;
+                const activeAmbId = createdAmb[0].id;
+                await sql`
+                    INSERT INTO membros_ambiente (ambiente_id, usuario_id, role)
+                    VALUES (${activeAmbId}, ${newUser.id}, 'admin');
+                `;
 
                 const ambients = await getUserAmbients(newUser.id);
                 const { rows: ambRows } = await sql`
@@ -249,7 +231,7 @@ export default async function handler(req, res) {
 
                 const { rows: createdAmb } = await sql`
                     INSERT INTO ambientes (nome, criador_id, funcionarios_config, fechamentos_config)
-                    VALUES (${nome}, ${session.usuario_id}, ${JSON.stringify(DEFAULT_EMPLOYEES)}::jsonb, ${JSON.stringify(DEFAULT_CLOSINGS)}::jsonb)
+                    VALUES (${nome}, ${session.usuario_id}, '[]'::jsonb, ${JSON.stringify(DEFAULT_CLOSINGS)}::jsonb)
                     RETURNING id, nome, funcionarios_config, fechamentos_config;
                 `;
                 const newAmb = createdAmb[0];

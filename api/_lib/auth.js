@@ -196,7 +196,7 @@ async function runSchemaMigration() {
         const testUserId = insertedUser[0].id;
         const { rows: insertedAmb } = await sql`
             INSERT INTO ambientes (nome, criador_id, funcionarios_config, fechamentos_config)
-            VALUES ('Test Ambient', ${testUserId}, ${JSON.stringify(DEFAULT_EMPLOYEES)}::jsonb, ${JSON.stringify(DEFAULT_CLOSINGS)}::jsonb)
+            VALUES ('Test Ambient', ${testUserId}, '[]'::jsonb, ${JSON.stringify(DEFAULT_CLOSINGS)}::jsonb)
             RETURNING id;
         `;
         await sql`

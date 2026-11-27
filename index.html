@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>'Bout Time v0.6</title>
+    <title>'Bout Time v0.7</title>
     
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#2c3e50">
@@ -352,6 +352,17 @@
             <div id="aba-config" class="aba">
                 <h1>System Settings</h1>
                 <div class="form-manual">
+                    <h3>Ambient / Workspace</h3>
+                    <label>Current Ambient Name:</label>
+                    <input type="text" id="config-ambient-nome" placeholder="e.g. Main Store">
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+                        <button class="btn-acao" onclick="renombrarAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #2196F3;">💾 Save Ambient Name</button>
+                        <button class="btn-acao" onclick="criarNovoAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #27ae60;">➕ New Ambient</button>
+                        <button class="btn-acao" onclick="excluirAmbienteAtual()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #c0392b;">🗑️ Delete Ambient</button>
+                    </div>
+                </div>
+                <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
+                <div class="form-manual">
                     <h3>Push Notifications</h3>
                     <p style="font-size: 14px; color: #666;">Enable or disable push notifications to receive alerts whenever a weekly schedule is created or updated.</p>
                     <button class="btn-acao" onclick="inscreverNotificacoesPush()" style="background-color: #27ae60; margin-top: 5px;">🔔 Enable Push Notifications</button>
@@ -411,22 +422,18 @@
 
         </div>
         <footer>
-            Deploy: <strong>v0.6 (GitHub / Vercel Production)</strong> — Website developed by <strong>Pedro Marcos</strong> using <strong>vibe coding</strong> — Contact: <a href="mailto:pedromarcos212@gmail.com">pedromarcos212@gmail.com</a>
+            Deploy: <strong>v0.7 (GitHub / Vercel Production)</strong> — Website developed by <strong>Pedro Marcos</strong> using <strong>vibe coding</strong> — Contact: <a href="mailto:pedromarcos212@gmail.com">pedromarcos212@gmail.com</a>
         </footer>
     </div>
 
     <script>
-        let funcionarios = JSON.parse(localStorage.getItem('funcionariosConfig')) || [
-            { nome: 'Pedro', cor: '#2196F3' },
-            { nome: 'Max', cor: '#9c27b0' },
-            { nome: 'Carlos', cor: '#ff9800' },
-            { nome: 'Sanny', cor: '#009688' }
-        ];
-
-        let fechamentosConfig = JSON.parse(localStorage.getItem('fechamentosConfig')) || {
+        const DEFAULT_FECHAMENTOS = {
             'Monday': '23:00', 'Tuesday': '23:00', 'Wednesday': '23:00', 
             'Thursday': '23:00', 'Friday': '01:00 ND', 'Saturday': '01:00 ND', 'Sunday': '22:00'
         };
+
+        let funcionarios = [];
+        let fechamentosConfig = { ...DEFAULT_FECHAMENTOS };
 
         const opcoesHorariosFechamento = [
             "21:00", "21:30", "22:00", "22:30", "23:00", "23:30", "23:59",
@@ -493,12 +500,13 @@
             listaAmbientes = data.ambients || [];
 
             if (ambienteAtual) {
-                if (Array.isArray(ambienteAtual.funcionarios_config)) {
-                    funcionarios = ambienteAtual.funcionarios_config;
-                }
-                if (ambienteAtual.fechamentos_config && typeof ambienteAtual.fechamentos_config === 'object') {
-                    fechamentosConfig = ambienteAtual.fechamentos_config;
-                }
+                funcionarios = Array.isArray(ambienteAtual.funcionarios_config) ? ambienteAtual.funcionarios_config : [];
+                fechamentosConfig = (ambienteAtual.fechamentos_config && typeof ambienteAtual.fechamentos_config === 'object')
+                    ? ambienteAtual.fechamentos_config
+                    : { ...DEFAULT_FECHAMENTOS };
+            } else {
+                funcionarios = [];
+                fechamentosConfig = { ...DEFAULT_FECHAMENTOS };
             }
 
             document.getElementById('auth-overlay').classList.add('hidden');
@@ -513,6 +521,8 @@
                     `<option value="${a.id}" ${ambienteAtual && a.id === ambienteAtual.id ? 'selected' : ''}>${a.nome}</option>`
                 ).join('');
             }
+            const ambInput = document.getElementById('config-ambient-nome');
+            if (ambInput && ambienteAtual) ambInput.value = ambienteAtual.nome || '';
 
             usuarioSelecionado = null;
             usuariosSelecionadosCal = obterListaNomes();
@@ -583,10 +593,14 @@
             usuarioLogado = null;
             ambienteAtual = null;
             listaAmbientes = [];
+            funcionarios = [];
+            fechamentosConfig = { ...DEFAULT_FECHAMENTOS };
             registros = [];
             registrosExcluidos = [];
             escalas = [];
             usuarioSelecionado = null;
+            usuariosSelecionadosCal = [];
+            usuariosSelecionadosRel = [];
             document.getElementById('sidebar-user-box').style.display = 'none';
             document.getElementById('auth-overlay').classList.remove('hidden');
         }
@@ -636,8 +650,52 @@
             } catch (e) {}
         }
 
+        async function renombrarAmbiente() {
+            const input = document.getElementById('config-ambient-nome');
+            const novoNome = input ? input.value.trim() : '';
+            if (!novoNome) return alert('Please enter a valid ambient name.');
+            try {
+                const res = await fetch('/api/ambient', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nome: novoNome })
+                });
+                if (!res.ok) return alert('Error renaming ambient.');
+                if (ambienteAtual) ambienteAtual.nome = novoNome;
+                listaAmbientes = listaAmbientes.map(a => a.id === ambienteAtual?.id ? { ...a, nome: novoNome } : a);
+                const ambSel = document.getElementById('ambient-select');
+                if (ambSel) {
+                    ambSel.innerHTML = listaAmbientes.map(a =>
+                        `<option value="${a.id}" ${ambienteAtual && a.id === ambienteAtual.id ? 'selected' : ''}>${a.nome}</option>`
+                    ).join('');
+                }
+                alert('Ambient name updated!');
+            } catch (e) { alert('Error renaming ambient.'); }
+        }
+
+        async function excluirAmbienteAtual() {
+            if (!ambienteAtual) return;
+            if (listaAmbientes.length <= 1) {
+                return alert('You cannot delete your only ambient. Create another ambient first.');
+            }
+            if (!confirm(`Delete ambient "${ambienteAtual.nome}" and all of its time records and schedules? This cannot be undone.`)) return;
+            try {
+                const res = await fetch('/api/ambient', { method: 'DELETE' });
+                const data = await res.json();
+                if (!res.ok) return alert(data.erro || 'Error deleting ambient.');
+                aplicarEstadoSessao(data);
+                await carregarDadosGerais(true);
+                renderizarInputsFechamento();
+                alert('Ambient deleted.');
+            } catch (e) { alert('Error deleting ambient.'); }
+        }
+
+        function obterChaveStorage(chave) {
+            return ambienteAtual ? `amb_${ambienteAtual.id}_${chave}` : chave;
+        }
+
         function salvarFuncionariosStorage() {
-            localStorage.setItem('funcionariosConfig', JSON.stringify(funcionarios));
+            if (ambienteAtual) localStorage.setItem(obterChaveStorage('funcionarios'), JSON.stringify(funcionarios));
             sincronizarConfigAmbiente({ funcionarios_config: funcionarios });
         }
         function salvarFechamentosConfig() {
@@ -645,7 +703,7 @@
                 const sel = document.getElementById(`closing-${dia}`);
                 if(sel) fechamentosConfig[dia] = sel.value;
             });
-            localStorage.setItem('fechamentosConfig', JSON.stringify(fechamentosConfig));
+            if (ambienteAtual) localStorage.setItem(obterChaveStorage('fechamentos'), JSON.stringify(fechamentosConfig));
             sincronizarConfigAmbiente({ fechamentos_config: fechamentosConfig });
             alert("Closing times saved successfully!");
             atualizarTotaisTabelaEscala();
@@ -795,6 +853,9 @@
             const divFunc = document.getElementById('lista-funcionarios');
             if (divFunc) {
                 divFunc.innerHTML = '';
+                if (nomesAtuais.length === 0) {
+                    divFunc.innerHTML = `<div style="font-size:14px; color:#888;">No employees configured in this ambient yet. <button type="button" onclick="mudarAba('config')" style="padding:6px 12px; margin-left:6px; border:none; border-radius:4px; background:#2196F3; color:#fff; cursor:pointer; font-weight:bold;">⚙️ Add Employees</button></div>`;
+                }
                 nomesAtuais.forEach(nome => {
                     const estado = estadoUsuarios[nome] || { trabalhando: false }, btn = document.createElement('button');
                     const cor = obterCorFuncionario(nome);
@@ -1115,7 +1176,7 @@
             try { 
                 await Promise.all(promessas); 
                 
-                let historicoEscalas = JSON.parse(localStorage.getItem('historicoEscalasLog')) || [];
+                let historicoEscalas = JSON.parse(localStorage.getItem(obterChaveStorage('historicoEscalasLog'))) || [];
                 let semanaFormatada = formatarDataBR(dataSegunda);
                 let jaExisteLog = historicoEscalas.find(h => h.semana === semanaFormatada);
                 let agoraIso = new Date().toISOString();
@@ -1126,7 +1187,7 @@
                 } else {
                     historicoEscalas.push({ semana: semanaFormatada, primeiraCriacao: agoraIso, ultimaAtualizacao: agoraIso, vezesAtualizado: 1 });
                 }
-                localStorage.setItem('historicoEscalasLog', JSON.stringify(historicoEscalas));
+                localStorage.setItem(obterChaveStorage('historicoEscalasLog'), JSON.stringify(historicoEscalas));
 
                 alert("Schedule saved successfully to the cloud!"); 
                 await carregarDadosGerais(false); 
@@ -1370,7 +1431,7 @@
         function renderizarRelatorioEscalas() {
             const painel = document.getElementById('painel-relatorio-escalas');
             if (!painel) return;
-            let historicoEscalas = JSON.parse(localStorage.getItem('historicoEscalasLog')) || [];
+            let historicoEscalas = JSON.parse(localStorage.getItem(obterChaveStorage('historicoEscalasLog'))) || [];
 
             let html = `<h3>📋 Roster & Schedule Updates Audit</h3>`;
             if (historicoEscalas.length === 0) {
