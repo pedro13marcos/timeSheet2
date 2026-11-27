@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>'Bout Time v0.5</title>
+    <title>'Bout Time v0.6</title>
     
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#2c3e50">
@@ -155,9 +155,75 @@
         body.dark-mode footer { border-top-color: #333; color: #888; }
         body.dark-mode hr { border-top-color: #333 !important; }
         body.dark-mode div[style*="background: #eef2f7"] { background: #242933 !important; }
+
+        /* Auth Overlay & Sidebar User/Ambient Box */
+        #auth-overlay { position: fixed; inset: 0; background: rgba(20, 28, 36, 0.92); backdrop-filter: blur(6px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        #auth-overlay.hidden { display: none; }
+        .auth-card { background: #ffffff; color: #222; width: 100%; max-width: 400px; border-radius: 10px; padding: 28px; box-shadow: 0 12px 35px rgba(0,0,0,0.35); }
+        .auth-header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; font-size: 22px; font-weight: bold; color: #2c3e50; }
+        .auth-header img { width: 36px; height: 36px; object-fit: contain; }
+        .auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+        .auth-tab { flex: 1; padding: 10px; border: 1px solid #ddd; background: #f4f4f4; color: #555; font-weight: bold; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .auth-tab.ativa { background: #2c3e50; color: #fff; border-color: #2c3e50; }
+        .auth-card label { display: block; font-size: 13px; font-weight: bold; margin-top: 12px; color: #444; }
+        .auth-card input { width: 100%; padding: 11px; margin-top: 5px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; }
+        .auth-error { margin-top: 12px; padding: 10px; border-radius: 6px; background: #ffebee; color: #c62828; font-size: 13px; font-weight: bold; display: none; }
+        .auth-submit { width: 100%; margin-top: 18px; padding: 12px; border: none; border-radius: 6px; background: #27ae60; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .auth-submit:hover { background: #219150; }
+        .auth-submit:disabled { background: #95a5a6; cursor: not-allowed; }
+
+        .sidebar-user-box { margin-top: auto; background: #1a252f; padding: 10px; border-radius: 6px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+        .sidebar-user-name { font-weight: bold; color: #ecf0f1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sidebar-ambient-row { display: flex; gap: 5px; align-items: center; }
+        #ambient-select { flex: 1; padding: 6px; border-radius: 4px; border: 1px solid #3d5166; background: #2c3e50; color: #fff; font-size: 12px; min-width: 0; }
+        #btn-new-ambient { width: auto !important; padding: 6px 9px !important; font-size: 13px !important; background: #27ae60 !important; justify-content: center !important; }
+        #btn-logout { background: #c0392b !important; font-size: 14px !important; padding: 9px 12px !important; }
+        #btn-logout:hover { background: #a93226 !important; }
+        #sidebar.recolhido .sidebar-user-box .sidebar-user-name,
+        #sidebar.recolhido .sidebar-user-box .sidebar-ambient-row { display: none; }
+
+        body.dark-mode .auth-card { background: #1e242b; color: #e0e0e0; border: 1px solid #333; }
+        body.dark-mode .auth-header { color: #ecf0f1; }
+        body.dark-mode .auth-tab { background: #2a313a; border-color: #444; color: #bbb; }
+        body.dark-mode .auth-tab.ativa { background: #2196F3; border-color: #2196F3; color: #fff; }
+        body.dark-mode .auth-card label { color: #ccc; }
+        body.dark-mode .auth-card input { background: #2c343e; color: #fff; border-color: #4a5568; }
+        body.dark-mode .auth-error { background: #3b1818; color: #ff8a80; }
+        body.dark-mode .sidebar-user-box { background: #10151a; }
     </style>
 </head>
 <body>
+
+    <div id="auth-overlay">
+        <div class="auth-card">
+            <div class="auth-header">
+                <img src="/icon-192.png" alt="Icon" onerror="this.style.display='none'">
+                <span>'Bout Time</span>
+            </div>
+            <div class="auth-tabs">
+                <button type="button" id="tab-auth-login" class="auth-tab ativa" onclick="alternarModoAuth('login')">Sign In</button>
+                <button type="button" id="tab-auth-register" class="auth-tab" onclick="alternarModoAuth('register')">Create Account</button>
+            </div>
+            <form id="auth-form" onsubmit="enviarAuth(event)">
+                <label for="auth-username">Username:</label>
+                <input type="text" id="auth-username" placeholder="e.g. pedro" autocomplete="username" required>
+
+                <div id="auth-register-fields" style="display: none;">
+                    <label for="auth-nome">Display Name:</label>
+                    <input type="text" id="auth-nome" placeholder="e.g. Pedro Marcos" autocomplete="name">
+
+                    <label for="auth-ambient">Ambient / Workspace Name (optional):</label>
+                    <input type="text" id="auth-ambient" placeholder="e.g. Main Store">
+                </div>
+
+                <label for="auth-password">Password:</label>
+                <input type="password" id="auth-password" placeholder="••••••" autocomplete="current-password" required>
+
+                <div id="auth-error" class="auth-error"></div>
+                <button type="submit" id="auth-submit-btn" class="auth-submit">Sign In</button>
+            </form>
+        </div>
+    </div>
 
     <div id="sidebar">
         <button class="btn-toggle" onclick="alternarSidebar()">☰ <span>Collapse</span></button>
@@ -175,6 +241,15 @@
         <button onclick="mudarAba('config')">⚙️ <span>Settings</span></button>
         <button onclick="mudarAba('edicao')">✏️ <span>Manual Adjustment</span></button>
         <button id="btn-theme-toggle" onclick="alternarTema()">🌙 <span>Dark Mode</span></button>
+
+        <div class="sidebar-user-box" id="sidebar-user-box" style="display: none;">
+            <div class="sidebar-user-name" id="sidebar-user-label">👤 User</div>
+            <div class="sidebar-ambient-row">
+                <select id="ambient-select" onchange="trocarAmbiente(this.value)" title="Switch Ambient"></select>
+                <button id="btn-new-ambient" type="button" onclick="criarNovoAmbiente()" title="Create New Ambient">+</button>
+            </div>
+            <button id="btn-logout" type="button" onclick="fazerLogout()">🚪 <span>Log Out</span></button>
+        </div>
     </div>
 
     <div id="conteudo-principal">
@@ -336,7 +411,7 @@
 
         </div>
         <footer>
-            Deploy: <strong>v0.5 (GitHub / Vercel Production)</strong> — Website developed by <strong>Pedro Marcos</strong> using <strong>vibe coding</strong> — Contact: <a href="mailto:pedromarcos212@gmail.com">pedromarcos212@gmail.com</a>
+            Deploy: <strong>v0.6 (GitHub / Vercel Production)</strong> — Website developed by <strong>Pedro Marcos</strong> using <strong>vibe coding</strong> — Contact: <a href="mailto:pedromarcos212@gmail.com">pedromarcos212@gmail.com</a>
         </footer>
     </div>
 
@@ -389,13 +464,189 @@
             return `rgba(${r}, ${g}, ${b}, ${alpha})`;
         }
 
-        function salvarFuncionariosStorage() { localStorage.setItem('funcionariosConfig', JSON.stringify(funcionarios)); }
+        let usuarioLogado = null;
+        let ambienteAtual = null;
+        let listaAmbientes = [];
+        let modoAuth = 'login';
+
+        function alternarModoAuth(modo) {
+            modoAuth = modo;
+            document.getElementById('tab-auth-login').classList.toggle('ativa', modo === 'login');
+            document.getElementById('tab-auth-register').classList.toggle('ativa', modo === 'register');
+            document.getElementById('auth-register-fields').style.display = modo === 'register' ? 'block' : 'none';
+            document.getElementById('auth-submit-btn').innerText = modo === 'register' ? 'Create Account' : 'Sign In';
+            document.getElementById('auth-password').setAttribute('autocomplete', modo === 'register' ? 'new-password' : 'current-password');
+            const errEl = document.getElementById('auth-error');
+            errEl.style.display = 'none';
+            errEl.innerText = '';
+        }
+
+        function mostrarErroAuth(msg) {
+            const errEl = document.getElementById('auth-error');
+            errEl.innerText = msg;
+            errEl.style.display = 'block';
+        }
+
+        function aplicarEstadoSessao(data) {
+            usuarioLogado = data.user;
+            ambienteAtual = data.ambient;
+            listaAmbientes = data.ambients || [];
+
+            if (ambienteAtual) {
+                if (Array.isArray(ambienteAtual.funcionarios_config)) {
+                    funcionarios = ambienteAtual.funcionarios_config;
+                }
+                if (ambienteAtual.fechamentos_config && typeof ambienteAtual.fechamentos_config === 'object') {
+                    fechamentosConfig = ambienteAtual.fechamentos_config;
+                }
+            }
+
+            document.getElementById('auth-overlay').classList.add('hidden');
+            const userBox = document.getElementById('sidebar-user-box');
+            if (userBox) userBox.style.display = 'flex';
+            const userLbl = document.getElementById('sidebar-user-label');
+            if (userLbl) userLbl.innerText = `👤 ${usuarioLogado.nome} (@${usuarioLogado.username})`;
+
+            const ambSel = document.getElementById('ambient-select');
+            if (ambSel) {
+                ambSel.innerHTML = listaAmbientes.map(a =>
+                    `<option value="${a.id}" ${ambienteAtual && a.id === ambienteAtual.id ? 'selected' : ''}>${a.nome}</option>`
+                ).join('');
+            }
+
+            usuarioSelecionado = null;
+            usuariosSelecionadosCal = obterListaNomes();
+            usuariosSelecionadosRel = obterListaNomes();
+        }
+
+        async function verificarSessao() {
+            try {
+                const res = await fetch('/api/auth');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.authenticated) {
+                        aplicarEstadoSessao(data);
+                        await carregarDadosGerais(true);
+                        return;
+                    }
+                }
+            } catch (e) {}
+            document.getElementById('auth-overlay').classList.remove('hidden');
+        }
+
+        async function enviarAuth(e) {
+            e.preventDefault();
+            const username = document.getElementById('auth-username').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const nome = document.getElementById('auth-nome').value.trim();
+            const ambiente_nome = document.getElementById('auth-ambient').value.trim();
+            const btn = document.getElementById('auth-submit-btn');
+
+            document.getElementById('auth-error').style.display = 'none';
+            btn.disabled = true;
+            btn.innerText = modoAuth === 'register' ? 'Creating...' : 'Signing in...';
+
+            try {
+                const payload = modoAuth === 'register'
+                    ? { action: 'register', username, password, nome, ambiente_nome }
+                    : { action: 'login', username, password };
+
+                const res = await fetch('/api/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    mostrarErroAuth(data.erro || 'Authentication failed.');
+                    return;
+                }
+                document.getElementById('auth-password').value = '';
+                aplicarEstadoSessao(data);
+                await carregarDadosGerais(true);
+            } catch (err) {
+                mostrarErroAuth('Network error. Please try again.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = modoAuth === 'register' ? 'Create Account' : 'Sign In';
+            }
+        }
+
+        async function fazerLogout() {
+            try {
+                await fetch('/api/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'logout' })
+                });
+            } catch (e) {}
+            usuarioLogado = null;
+            ambienteAtual = null;
+            listaAmbientes = [];
+            registros = [];
+            registrosExcluidos = [];
+            escalas = [];
+            usuarioSelecionado = null;
+            document.getElementById('sidebar-user-box').style.display = 'none';
+            document.getElementById('auth-overlay').classList.remove('hidden');
+        }
+
+        async function trocarAmbiente(ambienteId) {
+            try {
+                const res = await fetch('/api/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'switch_ambient', ambiente_id: Number(ambienteId) })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    aplicarEstadoSessao(data);
+                    await carregarDadosGerais(true);
+                    if (document.getElementById('aba-config').classList.contains('ativa')) renderizarInputsFechamento();
+                }
+            } catch (e) { alert('Error switching ambient.'); }
+        }
+
+        async function criarNovoAmbiente() {
+            const nome = prompt('New Ambient / Workspace name:');
+            if (!nome || !nome.trim()) return;
+            try {
+                const res = await fetch('/api/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'create_ambient', nome: nome.trim() })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    aplicarEstadoSessao(data);
+                    await carregarDadosGerais(true);
+                    if (document.getElementById('aba-config').classList.contains('ativa')) renderizarInputsFechamento();
+                }
+            } catch (e) { alert('Error creating ambient.'); }
+        }
+
+        async function sincronizarConfigAmbiente(payload) {
+            if (!usuarioLogado) return;
+            try {
+                await fetch('/api/ambient', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (e) {}
+        }
+
+        function salvarFuncionariosStorage() {
+            localStorage.setItem('funcionariosConfig', JSON.stringify(funcionarios));
+            sincronizarConfigAmbiente({ funcionarios_config: funcionarios });
+        }
         function salvarFechamentosConfig() {
             ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].forEach(dia => {
                 const sel = document.getElementById(`closing-${dia}`);
                 if(sel) fechamentosConfig[dia] = sel.value;
             });
             localStorage.setItem('fechamentosConfig', JSON.stringify(fechamentosConfig));
+            sincronizarConfigAmbiente({ fechamentos_config: fechamentosConfig });
             alert("Closing times saved successfully!");
             atualizarTotaisTabelaEscala();
         }
@@ -486,15 +737,21 @@
         function toggleUsuarioRel(nome) { const idx = usuariosSelecionadosRel.indexOf(nome); if (idx > -1) { if(usuariosSelecionadosRel.length > 1) usuariosSelecionadosRel.splice(idx, 1); } else { usuariosSelecionadosRel.push(nome); } renderizarTela(); }
 
         async function carregarDadosGerais(reconstruirGrade = true) {
+            if (!usuarioLogado) return;
             try {
                 const resPonto = await fetch('/api/ponto');
+                if (resPonto.status === 401) { fazerLogout(); return; }
                 if (resPonto.ok) {
                     const dataPonto = await resPonto.json();
                     if (Array.isArray(dataPonto)) { registros = dataPonto; registrosExcluidos = []; } 
                     else { registros = dataPonto.ativos || []; registrosExcluidos = dataPonto.excluidos || []; }
                 }
             } catch (e) {}
-            try { const resEscala = await fetch('/api/escala'); if (resEscala.ok) escalas = await resEscala.json(); } catch (e) { escalas = []; }
+            try {
+                const resEscala = await fetch('/api/escala');
+                if (resEscala.status === 401) { fazerLogout(); return; }
+                if (resEscala.ok) escalas = await resEscala.json();
+            } catch (e) { escalas = []; }
             recalcularEstadosDoBanco();
             renderizarTela(reconstruirGrade);
             if(document.getElementById('aba-relatorios').classList.contains('ativa')) renderizarRelatorioEscalas();
@@ -1481,8 +1738,8 @@
         if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js')); }
 
         setInterval(() => { atualizarRelogio(); atualizarContador(); }, 1000);
-        setInterval(() => carregarDadosGerais(false), 10000);
-        atualizarRelogio(); atualizarBotaoTema(); carregarDadosGerais(true);
+        setInterval(() => { if (usuarioLogado) carregarDadosGerais(false); }, 10000);
+        atualizarRelogio(); atualizarBotaoTema(); verificarSessao();
     </script>
 </body>
 </html>

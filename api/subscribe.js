@@ -1,8 +1,15 @@
 import { sql } from '@vercel/postgres';
+import { requireSession } from './_lib/auth.js';
 
 export default async function handler(req, res) {
-  if (req.method === 'POST') {
-    try {
+  try {
+    const session = await requireSession(req, res);
+    if (!session) return;
+
+    const ambienteId = session.ambiente_id;
+    const usuarioId = session.usuario_id;
+
+    if (req.method === 'POST') {
       const subscription = req.body;
       if (!subscription || !subscription.endpoint) {
         return res.status(400).json({ error: 'Inscrição inválida' });
@@ -13,44 +20,32 @@ export default async function handler(req, res) {
       const auth = subscription.keys.auth;
 
       await sql`
-        CREATE TABLE IF NOT EXISTS push_subscriptions (
-          id SERIAL PRIMARY KEY,
-          endpoint TEXT UNIQUE NOT NULL,
-          p256dh TEXT NOT NULL,
-          auth TEXT NOT NULL
-        );
-      `;
-
-      await sql`
-        INSERT INTO push_subscriptions (endpoint, p256dh, auth)
-        VALUES (${endpoint}, ${p256dh}, ${auth})
-        ON CONFLICT (endpoint) DO NOTHING;
+        INSERT INTO push_subscriptions (endpoint, p256dh, auth, ambiente_id, usuario_id)
+        VALUES (${endpoint}, ${p256dh}, ${auth}, ${ambienteId}, ${usuarioId})
+        ON CONFLICT (endpoint) DO UPDATE
+        SET ambiente_id = ${ambienteId}, usuario_id = ${usuarioId}, p256dh = ${p256dh}, auth = ${auth};
       `;
 
       return res.status(201).json({ success: true });
-    } catch (error) {
-      console.error("Erro ao salvar inscrição:", error);
-      return res.status(500).json({ error: error.message });
     }
-  }
 
-  if (req.method === 'DELETE') {
-    try {
+    if (req.method === 'DELETE') {
       const { endpoint } = req.body;
       if (!endpoint) {
         return res.status(400).json({ error: 'Endpoint obrigatório' });
       }
 
       await sql`
-        DELETE FROM push_subscriptions WHERE endpoint = ${endpoint};
+        DELETE FROM push_subscriptions
+        WHERE endpoint = ${endpoint} AND ambiente_id = ${ambienteId};
       `;
 
       return res.status(200).json({ success: true });
-    } catch (error) {
-      console.error("Erro ao deletar inscrição:", error);
-      return res.status(500).json({ error: error.message });
     }
-  }
 
-  return res.status(405).json({ error: 'Method not allowed' });
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (error) {
+    console.error("Erro na API de subscribe:", error);
+    return res.status(500).json({ error: error.message });
+  }
 }

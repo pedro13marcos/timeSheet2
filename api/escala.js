@@ -1,5 +1,6 @@
 import { sql } from '@vercel/postgres';
 import webpush from 'web-push';
+import { requireSession } from './_lib/auth.js';
 
 // Configuração das chaves VAPID usando as variáveis de ambiente da Vercel
 webpush.setVapidDetails(
@@ -9,49 +10,49 @@ webpush.setVapidDetails(
 );
 
 export default async function handler(req, res) {
-  if (req.method === 'GET') {
-    try {
-      await sql`
-        CREATE TABLE IF NOT EXISTS escalas (
-          id SERIAL PRIMARY KEY,
-          nome TEXT NOT NULL,
-          data_turno DATE NOT NULL,
-          turno_texto TEXT NOT NULL,
-          UNIQUE(nome, data_turno)
-        );
-      `;
-      const { rows } = await sql`SELECT * FROM escalas;`;
-      return res.status(200).json(rows);
-    } catch (error) {
-      console.error("Erro no GET escala:", error);
-      return res.status(500).json({ error: error.message });
-    }
-  }
+  try {
+    const session = await requireSession(req, res);
+    if (!session) return;
 
-  if (req.method === 'POST') {
-    try {
+    const ambienteId = session.ambiente_id;
+
+    if (req.method === 'GET') {
+      const { rows } = await sql`
+        SELECT * FROM escalas
+        WHERE ambiente_id = ${ambienteId};
+      `;
+      return res.status(200).json(rows);
+    }
+
+    if (req.method === 'POST') {
       const { nome, data_turno, turno_texto } = req.body;
 
-      // Verifica se já existiam registros para esta semana
-      const { rows: existingRows } = await sql`SELECT * FROM escalas WHERE data_turno = ${data_turno};`;
+      // Verifica se já existiam registros para esta semana neste ambiente
+      const { rows: existingRows } = await sql`
+        SELECT * FROM escalas
+        WHERE ambiente_id = ${ambienteId} AND data_turno = ${data_turno};
+      `;
       const jaExistia = existingRows.length > 0;
 
       // Salva ou atualiza o turno
       await sql`
-        INSERT INTO escalas (nome, data_turno, turno_texto)
-        VALUES (${nome}, ${data_turno}, ${turno_texto})
-        ON CONFLICT (nome, data_turno) DO UPDATE SET turno_texto = ${turno_texto};
+        INSERT INTO escalas (ambiente_id, nome, data_turno, turno_texto)
+        VALUES (${ambienteId}, ${nome}, ${data_turno}, ${turno_texto})
+        ON CONFLICT (ambiente_id, nome, data_turno) DO UPDATE SET turno_texto = ${turno_texto};
       `;
 
       // Prepara a notificação push
-      const mensagemTitulo = "Atualização de Escala (Roster)";
-      const mensagemTexto = jaExistia 
-        ? `O roster da semana começando em ${data_turno} foi alterado.` 
+      const mensagemTitulo = `${session.ambiente_nome} - Atualização de Escala`;
+      const mensagemTexto = jaExistia
+        ? `O roster da semana começando em ${data_turno} foi alterado.`
         : `O roster da semana começando em ${data_turno} já está disponível.`;
 
-      // Busca inscrições push no banco (ignora erro se a tabela ainda não existir)
+      // Busca inscrições push apenas deste ambiente
       try {
-        const { rows: subs } = await sql`SELECT * FROM push_subscriptions;`;
+        const { rows: subs } = await sql`
+          SELECT * FROM push_subscriptions
+          WHERE ambiente_id = ${ambienteId};
+        `;
         const payload = JSON.stringify({ title: mensagemTitulo, body: mensagemTexto });
 
         subs.forEach(sub => {
@@ -70,11 +71,11 @@ export default async function handler(req, res) {
       }
 
       return res.status(200).json({ success: true });
-    } catch (error) {
-      console.error("Erro no POST escala:", error);
-      return res.status(500).json({ error: error.message });
     }
-  }
 
-  return res.status(405).json({ error: 'Method not allowed' });
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (error) {
+    console.error("Erro na API de escala:", error);
+    return res.status(500).json({ error: error.message });
+  }
 }

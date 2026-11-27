@@ -1,38 +1,32 @@
 import { sql } from '@vercel/postgres';
+import { requireSession } from './_lib/auth.js';
 
 export default async function handler(req, res) {
     try {
-        // Garante que a tabela existe com o campo deleted_at
-        await sql`
-            CREATE TABLE IF NOT EXISTS ponto (
-                id SERIAL PRIMARY KEY,
-                nome VARCHAR(100) NOT NULL,
-                evento VARCHAR(50) NOT NULL,
-                hora_local VARCHAR(50) NOT NULL,
-                data_completa TIMESTAMP NOT NULL,
-                resumo VARCHAR(255),
-                deleted_at TIMESTAMP DEFAULT NULL
-            );
-        `;
+        const session = await requireSession(req, res);
+        if (!session) return;
 
-        // Tenta adicionar a coluna deleted_at caso a tabela já existisse anteriormente sem ela
-        try {
-            await sql`ALTER TABLE ponto ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP DEFAULT NULL;`;
-        } catch (e) {
-            // Coluna já existente
-        }
+        const ambienteId = session.ambiente_id;
 
         if (req.method === 'GET') {
-            const ativos = await sql`SELECT * FROM ponto WHERE deleted_at IS NULL ORDER BY data_completa DESC;`;
-            const excluidos = await sql`SELECT * FROM ponto WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC;`;
+            const ativos = await sql`
+                SELECT * FROM ponto
+                WHERE ambiente_id = ${ambienteId} AND deleted_at IS NULL
+                ORDER BY data_completa DESC;
+            `;
+            const excluidos = await sql`
+                SELECT * FROM ponto
+                WHERE ambiente_id = ${ambienteId} AND deleted_at IS NOT NULL
+                ORDER BY deleted_at DESC;
+            `;
             return res.status(200).json({ ativos: ativos.rows, excluidos: excluidos.rows });
         }
 
         if (req.method === 'POST') {
             const { nome, evento, hora_local, data_completa, resumo } = req.body;
             await sql`
-                INSERT INTO ponto (nome, evento, hora_local, data_completa, resumo)
-                VALUES (${nome}, ${evento}, ${hora_local}, ${data_completa}, ${resumo});
+                INSERT INTO ponto (ambiente_id, nome, evento, hora_local, data_completa, resumo)
+                VALUES (${ambienteId}, ${nome}, ${evento}, ${hora_local}, ${data_completa}, ${resumo});
             `;
             return res.status(200).json({ sucesso: true });
         }
@@ -42,9 +36,9 @@ export default async function handler(req, res) {
             if (!id) return res.status(400).json({ erro: 'ID não fornecido' });
 
             await sql`
-                UPDATE ponto 
-                SET deleted_at = NOW() 
-                WHERE id = ${id};
+                UPDATE ponto
+                SET deleted_at = NOW()
+                WHERE id = ${id} AND ambiente_id = ${ambienteId};
             `;
             return res.status(200).json({ sucesso: true });
         }
