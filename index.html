@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>'Bout Time v0.8</title>
+    <title>'Bout Time v0.9</title>
     
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#2c3e50">
@@ -245,6 +245,8 @@
         <button id="nav-btn-escala" onclick="mudarAba('escala')">📋 <span>Create Schedule</span></button>
         <button onclick="mudarAba('historico')">📅 <span>Calendar</span></button>
         <button onclick="mudarAba('relatorios')">📊 <span>Reports</span></button>
+        <button id="nav-btn-ambient" onclick="mudarAba('ambient')">🏢 <span>Ambient</span></button>
+        <button id="nav-btn-admin" onclick="mudarAba('admin')">🛡️ <span>Admin</span></button>
         <button onclick="mudarAba('config')">⚙️ <span>Settings</span></button>
         <button id="nav-btn-edicao" onclick="mudarAba('edicao')">✏️ <span>Manual Adjustment</span></button>
         <button id="btn-theme-toggle" onclick="alternarTema()">🌙 <span>Dark Mode</span></button>
@@ -364,55 +366,27 @@
                     <button class="btn-acao" onclick="inscreverNotificacoesPush()" style="background-color: #27ae60; margin-top: 5px;">🔔 Enable Push Notifications</button>
                     <button class="btn-acao" onclick="desinscreverNotificacoesPush()" style="background-color: #c0392b; margin-top: 10px;">🔕 Disable Push Notifications</button>
                 </div>
+            </div>
 
-                <div id="config-nonadmin-notice" class="form-manual" style="display: none; border-left: 5px solid #7f8c8d;">
-                    <p style="margin: 0; font-size: 14px;">You are signed in as a <strong>Non-Admin</strong> member in this ambient. Only ambient admins can edit workspace settings, members, closing times, or staff.</p>
-                </div>
-
-                <div id="config-admin-sections">
-                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
-                    <div class="form-manual">
-                        <h3>Ambient / Workspace</h3>
+            <div id="aba-ambient" class="aba">
+                <h1>Ambient Configuration</h1>
+                <div class="form-manual">
+                    <h3>Ambient / Workspace</h3>
+                    <div id="ambient-nonadmin-notice" style="display: none; margin-bottom: 12px; padding: 10px; border-left: 4px solid #7f8c8d; font-size: 13px;">
+                        You are signed in as a <strong>Non-Admin</strong> member in this ambient. You can create a new ambient of your own, while editing this ambient is restricted to admins.
+                    </div>
+                    <div id="ambient-admin-name-group">
                         <label>Current Ambient Name:</label>
                         <input type="text" id="config-ambient-nome" placeholder="e.g. Main Store">
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
-                            <button class="btn-acao" onclick="renombrarAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #2196F3;">💾 Save Ambient Name</button>
-                            <button class="btn-acao" onclick="criarNovoAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #27ae60;">➕ New Ambient</button>
-                            <button class="btn-acao" onclick="excluirAmbienteAtual()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #c0392b;">🗑️ Delete Ambient</button>
-                        </div>
                     </div>
-
-                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
-                    <div class="form-manual">
-                        <h3>Project Users &amp; Permissions (Admin / Non-Admin)</h3>
-                        <p style="font-size: 13px; color: #666; margin-top: 4px;">Assign multiple registered users to this ambient and control their access level.</p>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
-                            <div style="flex: 2; min-width: 160px;">
-                                <label style="margin-top: 5px;">Username:</label>
-                                <input type="text" id="member-username" placeholder="e.g. test2">
-                            </div>
-                            <div style="flex: 1; min-width: 130px;">
-                                <label style="margin-top: 5px;">Tag / Role:</label>
-                                <select id="member-role">
-                                    <option value="non-admin">Non-Admin</option>
-                                    <option value="admin">Admin</option>
-                                </select>
-                            </div>
-                            <button class="btn-acao" onclick="adicionarMembroAmbiente()" style="margin-top: 5px; flex: 1; min-width: 150px; background-color: #27ae60;">➕ Add User</button>
-                        </div>
-                        <div id="lista-membros-ambiente" style="margin-top: 15px;"></div>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+                        <button id="btn-rename-ambient" class="btn-acao" onclick="renombrarAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #2196F3;">💾 Save Ambient Name</button>
+                        <button class="btn-acao" onclick="criarNovoAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #27ae60;">➕ New Ambient</button>
+                        <button id="btn-delete-ambient" class="btn-acao" onclick="excluirAmbienteAtual()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #c0392b;">🗑️ Delete Ambient</button>
                     </div>
+                </div>
 
-                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
-                    <div class="form-manual">
-                        <h3>Staff Sync Across Ambients</h3>
-                        <p style="font-size: 13px; color: #666; margin-top: 4px;">Sync your entire staff list across all your admin ambients, or choose which staff from your total pool are assigned to this ambient.</p>
-                        <button class="btn-acao" onclick="sincronizarTodoStaffEmTodosAmbientes()" style="background-color: #673AB7; margin-top: 8px;">🔄 Sync Whole Staff to All My Ambients</button>
-                        <label style="margin-top: 16px;">Assign Staff from Total Pool to This Ambient:</label>
-                        <div id="lista-staff-pool-assign" class="staff-assign-grid"></div>
-                        <button class="btn-acao" onclick="salvarStaffAtribuidoAoAmbiente()" style="background-color: #2196F3; margin-top: 12px;">✅ Save Assigned Staff for This Ambient</button>
-                    </div>
-
+                <div id="ambient-admin-controls">
                     <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
                     <div class="form-manual">
                         <h3>Closing Times ('C') by Day of the Week</h3>
@@ -432,6 +406,39 @@
                     </div>
                     <h2>Current Employee List</h2>
                     <div id="lista-config-usuarios"></div>
+                </div>
+            </div>
+
+            <div id="aba-admin" class="aba">
+                <h1>Admin Configuration</h1>
+                <div class="form-manual">
+                    <h3>Project Users &amp; Permissions (Admin / Non-Admin)</h3>
+                    <p style="font-size: 13px; color: #666; margin-top: 4px;">Assign multiple registered users to this ambient and control their access level.</p>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+                        <div style="flex: 2; min-width: 160px;">
+                            <label style="margin-top: 5px;">Username:</label>
+                            <input type="text" id="member-username" placeholder="e.g. test2">
+                        </div>
+                        <div style="flex: 1; min-width: 130px;">
+                            <label style="margin-top: 5px;">Tag / Role:</label>
+                            <select id="member-role">
+                                <option value="non-admin">Non-Admin</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                        <button class="btn-acao" onclick="adicionarMembroAmbiente()" style="margin-top: 5px; flex: 1; min-width: 150px; background-color: #27ae60;">➕ Add User</button>
+                    </div>
+                    <div id="lista-membros-ambiente" style="margin-top: 15px;"></div>
+                </div>
+
+                <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
+                <div class="form-manual">
+                    <h3>Staff Sync Across Ambients</h3>
+                    <p style="font-size: 13px; color: #666; margin-top: 4px;">Sync your entire staff list across all your admin ambients, or choose which staff from your total pool are assigned to this ambient.</p>
+                    <button class="btn-acao" onclick="sincronizarTodoStaffEmTodosAmbientes()" style="background-color: #673AB7; margin-top: 8px;">🔄 Sync Whole Staff to All My Ambients</button>
+                    <label style="margin-top: 16px;">Assign Staff from Total Pool to This Ambient:</label>
+                    <div id="lista-staff-pool-assign" class="staff-assign-grid"></div>
+                    <button class="btn-acao" onclick="salvarStaffAtribuidoAoAmbiente()" style="background-color: #2196F3; margin-top: 12px;">✅ Save Assigned Staff for This Ambient</button>
                 </div>
             </div>
 
@@ -469,7 +476,7 @@
 
         </div>
         <footer>
-            Deploy: <strong>v0.8 (GitHub / Vercel Production)</strong> — Website developed by <strong>Pedro Marcos</strong> using <strong>vibe coding</strong> — Contact: <a href="mailto:pedromarcos212@gmail.com">pedromarcos212@gmail.com</a>
+            Deploy: <strong>v0.9 (GitHub / Vercel Production)</strong> — Website developed by <strong>Pedro Marcos</strong> using <strong>vibe coding</strong> — Contact: <a href="mailto:pedromarcos212@gmail.com">pedromarcos212@gmail.com</a>
         </footer>
     </div>
 
@@ -587,15 +594,27 @@
 
             const btnEscala = document.getElementById('nav-btn-escala');
             const btnEdicao = document.getElementById('nav-btn-edicao');
+            const btnAdmin = document.getElementById('nav-btn-admin');
             if (btnEscala) btnEscala.style.display = isAdmin ? 'flex' : 'none';
             if (btnEdicao) btnEdicao.style.display = isAdmin ? 'flex' : 'none';
+            if (btnAdmin) btnAdmin.style.display = isAdmin ? 'flex' : 'none';
 
-            const adminCfg = document.getElementById('config-admin-sections');
-            const nonAdminNotice = document.getElementById('config-nonadmin-notice');
-            if (adminCfg) adminCfg.style.display = isAdmin ? 'block' : 'none';
-            if (nonAdminNotice) nonAdminNotice.style.display = isAdmin ? 'none' : 'block';
+            const ambControls = document.getElementById('ambient-admin-controls');
+            const ambNameGroup = document.getElementById('ambient-admin-name-group');
+            const btnRenameAmb = document.getElementById('btn-rename-ambient');
+            const btnDeleteAmb = document.getElementById('btn-delete-ambient');
+            const ambNotice = document.getElementById('ambient-nonadmin-notice');
+            if (ambControls) ambControls.style.display = isAdmin ? 'block' : 'none';
+            if (ambNameGroup) ambNameGroup.style.display = isAdmin ? 'block' : 'none';
+            if (btnRenameAmb) btnRenameAmb.style.display = isAdmin ? 'block' : 'none';
+            if (btnDeleteAmb) btnDeleteAmb.style.display = isAdmin ? 'block' : 'none';
+            if (ambNotice) ambNotice.style.display = isAdmin ? 'none' : 'block';
 
-            if (!isAdmin && (document.getElementById('aba-escala').classList.contains('ativa') || document.getElementById('aba-edicao').classList.contains('ativa'))) {
+            if (!isAdmin && (
+                document.getElementById('aba-escala').classList.contains('ativa') ||
+                document.getElementById('aba-edicao').classList.contains('ativa') ||
+                document.getElementById('aba-admin').classList.contains('ativa')
+            )) {
                 mudarAba('ponto');
             }
 
@@ -864,12 +883,16 @@
                 renderizarRelatorioEscalas();
             }
             if(id === 'escala') inicializarSeletorEscala();
-            if(id === 'config') {
+            if(id === 'ambient') {
                 renderizarInputsFechamento();
-                if (isCurrentUserAdmin()) {
-                    carregarMembrosAmbiente();
-                    renderizarStaffPoolAssign();
-                }
+                renderizarConfigUsuarios();
+                const ambInput = document.getElementById('config-ambient-nome');
+                if (ambInput && ambienteAtual) ambInput.value = ambienteAtual.nome || '';
+            }
+            if(id === 'admin') {
+                if (!isCurrentUserAdmin()) return mudarAba('ponto');
+                carregarMembrosAmbiente();
+                renderizarStaffPoolAssign();
             }
             if(id === 'edicao') atualizarFormularioManual();
             renderizarTela();
@@ -944,7 +967,7 @@
             if (divFunc) {
                 divFunc.innerHTML = '';
                 if (nomesAtuais.length === 0) {
-                    divFunc.innerHTML = `<div style="font-size:14px; color:#888;">No employees configured in this ambient yet. <button type="button" onclick="mudarAba('config')" style="padding:6px 12px; margin-left:6px; border:none; border-radius:4px; background:#2196F3; color:#fff; cursor:pointer; font-weight:bold;">⚙️ Add Employees</button></div>`;
+                    divFunc.innerHTML = `<div style="font-size:14px; color:#888;">No employees configured in this ambient yet. <button type="button" onclick="mudarAba('ambient')" style="padding:6px 12px; margin-left:6px; border:none; border-radius:4px; background:#2196F3; color:#fff; cursor:pointer; font-weight:bold;">🏢 Add Employees</button></div>`;
                 }
                 nomesAtuais.forEach(nome => {
                     const estado = estadoUsuarios[nome] || { trabalhando: false }, btn = document.createElement('button');
