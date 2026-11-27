@@ -82,9 +82,11 @@ async function runSchemaMigration() {
             username VARCHAR(100) UNIQUE NOT NULL,
             nome VARCHAR(100) NOT NULL,
             senha_hash TEXT NOT NULL,
+            staff_config JSONB DEFAULT '[]'::jsonb,
             created_at TIMESTAMP DEFAULT NOW()
         );
     `;
+    await sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS staff_config JSONB DEFAULT '[]'::jsonb;`;
 
     // 2. Ambients table
     await sql`
@@ -227,12 +229,15 @@ export async function getSession(req) {
             s.expires_at,
             u.username,
             u.nome AS usuario_nome,
+            u.staff_config,
             a.nome AS ambiente_nome,
             a.funcionarios_config,
-            a.fechamentos_config
+            a.fechamentos_config,
+            COALESCE(m.role, 'non-admin') AS role
         FROM sessoes s
         JOIN usuarios u ON u.id = s.usuario_id
         JOIN ambientes a ON a.id = s.ambiente_id
+        LEFT JOIN membros_ambiente m ON m.ambiente_id = s.ambiente_id AND m.usuario_id = s.usuario_id
         WHERE s.token = ${token} AND s.expires_at > NOW();
     `;
 
@@ -247,6 +252,14 @@ export async function requireSession(req, res) {
         return null;
     }
     return session;
+}
+
+export function requireAdmin(session, res) {
+    if (!session || session.role !== 'admin') {
+        res.status(403).json({ erro: 'Admin permission required for this action.' });
+        return false;
+    }
+    return true;
 }
 
 export { DEFAULT_EMPLOYEES, DEFAULT_CLOSINGS };

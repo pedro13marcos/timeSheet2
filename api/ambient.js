@@ -1,5 +1,5 @@
 import { sql } from '@vercel/postgres';
-import { requireSession, DEFAULT_CLOSINGS } from './_lib/auth.js';
+import { requireSession, requireAdmin, DEFAULT_CLOSINGS } from './_lib/auth.js';
 
 export default async function handler(req, res) {
     try {
@@ -10,13 +10,55 @@ export default async function handler(req, res) {
             return res.status(200).json({
                 id: session.ambiente_id,
                 nome: session.ambiente_nome,
+                role: session.role,
                 funcionarios_config: Array.isArray(session.funcionarios_config) ? session.funcionarios_config : [],
-                fechamentos_config: session.fechamentos_config || DEFAULT_CLOSINGS
+                fechamentos_config: session.fechamentos_config || DEFAULT_CLOSINGS,
+                staff_config: Array.isArray(session.staff_config) ? session.staff_config : []
             });
         }
 
         if (req.method === 'PUT') {
-            const { funcionarios_config, fechamentos_config, nome } = req.body || {};
+            const { funcionarios_config, fechamentos_config, nome, staff_config, action } = req.body || {};
+
+            if (action === 'sync_all_staff') {
+                const staffList = Array.isArray(staff_config)
+                    ? staff_config
+                    : (Array.isArray(session.staff_config) ? session.staff_config : []);
+
+                await sql`
+                    UPDATE usuarios
+                    SET staff_config = ${JSON.stringify(staffList)}::jsonb
+                    WHERE id = ${session.usuario_id};
+                `;
+
+                const { rows: updatedAmbs } = await sql`
+                    UPDATE ambientes a
+                    SET funcionarios_config = ${JSON.stringify(staffList)}::jsonb
+                    FROM membros_ambiente m
+                    WHERE m.ambiente_id = a.id
+                      AND m.usuario_id = ${session.usuario_id}
+                      AND m.role = 'admin'
+                    RETURNING a.id;
+                `;
+
+                return res.status(200).json({
+                    success: true,
+                    synced_count: updatedAmbs.length,
+                    staff_config: staffList
+                });
+            }
+
+            if (staff_config !== undefined) {
+                await sql`
+                    UPDATE usuarios
+                    SET staff_config = ${JSON.stringify(staff_config)}::jsonb
+                    WHERE id = ${session.usuario_id};
+                `;
+            }
+
+            if (funcionarios_config !== undefined || fechamentos_config !== undefined || (nome && typeof nome === 'string' && nome.trim())) {
+                if (!requireAdmin(session, res)) return;
+            }
 
             if (funcionarios_config !== undefined) {
                 await sql`
@@ -46,6 +88,8 @@ export default async function handler(req, res) {
         }
 
         if (req.method === 'DELETE') {
+            if (!requireAdmin(session, res)) return;
+
             const { rows: userAmbs } = await sql`
                 SELECT a.id, a.nome, m.role
                 FROM membros_ambiente m
@@ -60,6 +104,7 @@ export default async function handler(req, res) {
 
             const remaining = userAmbs.filter(a => a.id !== session.ambiente_id);
             const nextAmbId = remaining[0].id;
+            const nextRole = remaining[0].role;
 
             await sql`
                 UPDATE sessoes SET ambiente_id = ${nextAmbId}
@@ -83,10 +128,16 @@ export default async function handler(req, res) {
 
             return res.status(200).json({
                 authenticated: true,
-                user: { id: session.usuario_id, username: session.username, nome: session.usuario_nome },
+                user: {
+                    id: session.usuario_id,
+                    username: session.username,
+                    nome: session.usuario_nome,
+                    staff_config: Array.isArray(session.staff_config) ? session.staff_config : []
+                },
                 ambient: {
                     id: ambRows[0].id,
                     nome: ambRows[0].nome,
+                    role: nextRole,
                     funcionarios_config: Array.isArray(ambRows[0].funcionarios_config) ? ambRows[0].funcionarios_config : [],
                     fechamentos_config: ambRows[0].fechamentos_config || DEFAULT_CLOSINGS
                 },

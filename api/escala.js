@@ -1,6 +1,6 @@
 import { sql } from '@vercel/postgres';
 import webpush from 'web-push';
-import { requireSession } from './_lib/auth.js';
+import { requireSession, requireAdmin } from './_lib/auth.js';
 
 // Configuração das chaves VAPID usando as variáveis de ambiente da Vercel
 webpush.setVapidDetails(
@@ -25,6 +25,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
+      if (!requireAdmin(session, res)) return;
       const { nome, data_turno, turno_texto } = req.body;
 
       // Verifica se já existiam registros para esta semana neste ambiente

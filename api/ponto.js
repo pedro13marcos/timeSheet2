@@ -1,5 +1,5 @@
 import { sql } from '@vercel/postgres';
-import { requireSession } from './_lib/auth.js';
+import { requireSession, requireAdmin } from './_lib/auth.js';
 
 export default async function handler(req, res) {
     try {
@@ -32,6 +32,7 @@ export default async function handler(req, res) {
         }
 
         if (req.method === 'DELETE') {
+            if (!requireAdmin(session, res)) return;
             const { id } = req.query;
             if (!id) return res.status(400).json({ erro: 'ID não fornecido' });
 

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>'Bout Time v0.7</title>
+    <title>'Bout Time v0.8</title>
     
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#2c3e50">
@@ -173,7 +173,14 @@
         .auth-submit:disabled { background: #95a5a6; cursor: not-allowed; }
 
         .sidebar-user-box { margin-top: auto; background: #1a252f; padding: 10px; border-radius: 6px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-        .sidebar-user-name { font-weight: bold; color: #ecf0f1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sidebar-user-name { font-weight: bold; color: #ecf0f1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .role-tag { display: inline-block; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.4px; flex-shrink: 0; }
+        .role-tag.admin { background: #27ae60; color: #fff; }
+        .role-tag.non-admin { background: #7f8c8d; color: #fff; }
+        .staff-assign-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 10px; }
+        .staff-assign-item { display: flex; align-items: center; gap: 8px; background: #fff; padding: 8px 10px; border-radius: 4px; border: 1px solid #ddd; font-size: 14px; font-weight: bold; cursor: pointer; }
+        .staff-assign-item input { width: auto !important; margin: 0 !important; cursor: pointer; }
+        body.dark-mode .staff-assign-item { background: #2a2a2a; border-color: #444; color: #e0e0e0; }
         .sidebar-ambient-row { display: flex; gap: 5px; align-items: center; }
         #ambient-select { flex: 1; padding: 6px; border-radius: 4px; border: 1px solid #3d5166; background: #2c3e50; color: #fff; font-size: 12px; min-width: 0; }
         #btn-new-ambient { width: auto !important; padding: 6px 9px !important; font-size: 13px !important; background: #27ae60 !important; justify-content: center !important; }
@@ -235,15 +242,15 @@
 
         <button id="btn-install-pwa" onclick="instalarPWA()">📲 <span>Install App</span></button>
         <button onclick="mudarAba('ponto')">⏰ <span>Clock In/Out</span></button>
-        <button onclick="mudarAba('escala')">📋 <span>Create Schedule</span></button>
+        <button id="nav-btn-escala" onclick="mudarAba('escala')">📋 <span>Create Schedule</span></button>
         <button onclick="mudarAba('historico')">📅 <span>Calendar</span></button>
         <button onclick="mudarAba('relatorios')">📊 <span>Reports</span></button>
         <button onclick="mudarAba('config')">⚙️ <span>Settings</span></button>
-        <button onclick="mudarAba('edicao')">✏️ <span>Manual Adjustment</span></button>
+        <button id="nav-btn-edicao" onclick="mudarAba('edicao')">✏️ <span>Manual Adjustment</span></button>
         <button id="btn-theme-toggle" onclick="alternarTema()">🌙 <span>Dark Mode</span></button>
 
         <div class="sidebar-user-box" id="sidebar-user-box" style="display: none;">
-            <div class="sidebar-user-name" id="sidebar-user-label">👤 User</div>
+            <div class="sidebar-user-name"><span id="sidebar-user-label">👤 User</span><span id="sidebar-role-badge" class="role-tag admin">admin</span></div>
             <div class="sidebar-ambient-row">
                 <select id="ambient-select" onchange="trocarAmbiente(this.value)" title="Switch Ambient"></select>
                 <button id="btn-new-ambient" type="button" onclick="criarNovoAmbiente()" title="Create New Ambient">+</button>
@@ -352,40 +359,80 @@
             <div id="aba-config" class="aba">
                 <h1>System Settings</h1>
                 <div class="form-manual">
-                    <h3>Ambient / Workspace</h3>
-                    <label>Current Ambient Name:</label>
-                    <input type="text" id="config-ambient-nome" placeholder="e.g. Main Store">
-                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
-                        <button class="btn-acao" onclick="renombrarAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #2196F3;">💾 Save Ambient Name</button>
-                        <button class="btn-acao" onclick="criarNovoAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #27ae60;">➕ New Ambient</button>
-                        <button class="btn-acao" onclick="excluirAmbienteAtual()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #c0392b;">🗑️ Delete Ambient</button>
-                    </div>
-                </div>
-                <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
-                <div class="form-manual">
                     <h3>Push Notifications</h3>
                     <p style="font-size: 14px; color: #666;">Enable or disable push notifications to receive alerts whenever a weekly schedule is created or updated.</p>
                     <button class="btn-acao" onclick="inscreverNotificacoesPush()" style="background-color: #27ae60; margin-top: 5px;">🔔 Enable Push Notifications</button>
                     <button class="btn-acao" onclick="desinscreverNotificacoesPush()" style="background-color: #c0392b; margin-top: 10px;">🔕 Disable Push Notifications</button>
                 </div>
-                <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
-                <div class="form-manual">
-                    <h3>Closing Times ('C') by Day of the Week</h3>
-                    <div id="config-fechamentos-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px;"></div>
-                    <button class="btn-acao" onclick="salvarFechamentosConfig()" style="margin-top:15px;">Save Closing Times</button>
+
+                <div id="config-nonadmin-notice" class="form-manual" style="display: none; border-left: 5px solid #7f8c8d;">
+                    <p style="margin: 0; font-size: 14px;">You are signed in as a <strong>Non-Admin</strong> member in this ambient. Only ambient admins can edit workspace settings, members, closing times, or staff.</p>
                 </div>
-                <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
-                <h2>Employee Configuration</h2>
-                <div class="form-manual">
-                    <input type="hidden" id="config-edit-index" value="-1">
-                    <label>Employee Name:</label>
-                    <input type="text" id="config-nome" placeholder="Ex: Ana">
-                    <label>Identifying Color:</label>
-                    <input type="color" id="config-cor" value="#3f51b5" style="height: 40px; padding: 2px;">
-                    <button class="btn-acao" id="btn-salvar-usuario" onclick="salvarUsuarioConfig()">Add Employee</button>
+
+                <div id="config-admin-sections">
+                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
+                    <div class="form-manual">
+                        <h3>Ambient / Workspace</h3>
+                        <label>Current Ambient Name:</label>
+                        <input type="text" id="config-ambient-nome" placeholder="e.g. Main Store">
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+                            <button class="btn-acao" onclick="renombrarAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #2196F3;">💾 Save Ambient Name</button>
+                            <button class="btn-acao" onclick="criarNovoAmbiente()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #27ae60;">➕ New Ambient</button>
+                            <button class="btn-acao" onclick="excluirAmbienteAtual()" style="margin-top: 0; flex: 1; min-width: 150px; background-color: #c0392b;">🗑️ Delete Ambient</button>
+                        </div>
+                    </div>
+
+                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
+                    <div class="form-manual">
+                        <h3>Project Users &amp; Permissions (Admin / Non-Admin)</h3>
+                        <p style="font-size: 13px; color: #666; margin-top: 4px;">Assign multiple registered users to this ambient and control their access level.</p>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+                            <div style="flex: 2; min-width: 160px;">
+                                <label style="margin-top: 5px;">Username:</label>
+                                <input type="text" id="member-username" placeholder="e.g. test2">
+                            </div>
+                            <div style="flex: 1; min-width: 130px;">
+                                <label style="margin-top: 5px;">Tag / Role:</label>
+                                <select id="member-role">
+                                    <option value="non-admin">Non-Admin</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                            </div>
+                            <button class="btn-acao" onclick="adicionarMembroAmbiente()" style="margin-top: 5px; flex: 1; min-width: 150px; background-color: #27ae60;">➕ Add User</button>
+                        </div>
+                        <div id="lista-membros-ambiente" style="margin-top: 15px;"></div>
+                    </div>
+
+                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
+                    <div class="form-manual">
+                        <h3>Staff Sync Across Ambients</h3>
+                        <p style="font-size: 13px; color: #666; margin-top: 4px;">Sync your entire staff list across all your admin ambients, or choose which staff from your total pool are assigned to this ambient.</p>
+                        <button class="btn-acao" onclick="sincronizarTodoStaffEmTodosAmbientes()" style="background-color: #673AB7; margin-top: 8px;">🔄 Sync Whole Staff to All My Ambients</button>
+                        <label style="margin-top: 16px;">Assign Staff from Total Pool to This Ambient:</label>
+                        <div id="lista-staff-pool-assign" class="staff-assign-grid"></div>
+                        <button class="btn-acao" onclick="salvarStaffAtribuidoAoAmbiente()" style="background-color: #2196F3; margin-top: 12px;">✅ Save Assigned Staff for This Ambient</button>
+                    </div>
+
+                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
+                    <div class="form-manual">
+                        <h3>Closing Times ('C') by Day of the Week</h3>
+                        <div id="config-fechamentos-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px;"></div>
+                        <button class="btn-acao" onclick="salvarFechamentosConfig()" style="margin-top:15px;">Save Closing Times</button>
+                    </div>
+
+                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #ddd;">
+                    <h2>Employee Configuration</h2>
+                    <div class="form-manual">
+                        <input type="hidden" id="config-edit-index" value="-1">
+                        <label>Employee Name:</label>
+                        <input type="text" id="config-nome" placeholder="Ex: Ana">
+                        <label>Identifying Color:</label>
+                        <input type="color" id="config-cor" value="#3f51b5" style="height: 40px; padding: 2px;">
+                        <button class="btn-acao" id="btn-salvar-usuario" onclick="salvarUsuarioConfig()">Add Employee</button>
+                    </div>
+                    <h2>Current Employee List</h2>
+                    <div id="lista-config-usuarios"></div>
                 </div>
-                <h2>Current Employee List</h2>
-                <div id="lista-config-usuarios"></div>
             </div>
 
             <div id="aba-edicao" class="aba">
@@ -422,7 +469,7 @@
 
         </div>
         <footer>
-            Deploy: <strong>v0.7 (GitHub / Vercel Production)</strong> — Website developed by <strong>Pedro Marcos</strong> using <strong>vibe coding</strong> — Contact: <a href="mailto:pedromarcos212@gmail.com">pedromarcos212@gmail.com</a>
+            Deploy: <strong>v0.8 (GitHub / Vercel Production)</strong> — Website developed by <strong>Pedro Marcos</strong> using <strong>vibe coding</strong> — Contact: <a href="mailto:pedromarcos212@gmail.com">pedromarcos212@gmail.com</a>
         </footer>
     </div>
 
@@ -474,7 +521,13 @@
         let usuarioLogado = null;
         let ambienteAtual = null;
         let listaAmbientes = [];
+        let staffPool = [];
+        let membrosAmbiente = [];
         let modoAuth = 'login';
+
+        function isCurrentUserAdmin() {
+            return ambienteAtual && ambienteAtual.role === 'admin';
+        }
 
         function alternarModoAuth(modo) {
             modoAuth = modo;
@@ -498,12 +551,22 @@
             usuarioLogado = data.user;
             ambienteAtual = data.ambient;
             listaAmbientes = data.ambients || [];
+            staffPool = Array.isArray(usuarioLogado?.staff_config) ? [...usuarioLogado.staff_config] : [];
 
             if (ambienteAtual) {
                 funcionarios = Array.isArray(ambienteAtual.funcionarios_config) ? ambienteAtual.funcionarios_config : [];
                 fechamentosConfig = (ambienteAtual.fechamentos_config && typeof ambienteAtual.fechamentos_config === 'object')
                     ? ambienteAtual.fechamentos_config
                     : { ...DEFAULT_FECHAMENTOS };
+
+                // Merge current ambient staff into user's total pool if not present
+                if (isCurrentUserAdmin()) {
+                    funcionarios.forEach(f => {
+                        if (!staffPool.some(s => s.nome.toLowerCase() === f.nome.toLowerCase())) {
+                            staffPool.push({ nome: f.nome, cor: f.cor });
+                        }
+                    });
+                }
             } else {
                 funcionarios = [];
                 fechamentosConfig = { ...DEFAULT_FECHAMENTOS };
@@ -515,10 +578,31 @@
             const userLbl = document.getElementById('sidebar-user-label');
             if (userLbl) userLbl.innerText = `👤 ${usuarioLogado.nome} (@${usuarioLogado.username})`;
 
+            const roleBadge = document.getElementById('sidebar-role-badge');
+            const isAdmin = isCurrentUserAdmin();
+            if (roleBadge) {
+                roleBadge.innerText = isAdmin ? 'admin' : 'non-admin';
+                roleBadge.className = `role-tag ${isAdmin ? 'admin' : 'non-admin'}`;
+            }
+
+            const btnEscala = document.getElementById('nav-btn-escala');
+            const btnEdicao = document.getElementById('nav-btn-edicao');
+            if (btnEscala) btnEscala.style.display = isAdmin ? 'flex' : 'none';
+            if (btnEdicao) btnEdicao.style.display = isAdmin ? 'flex' : 'none';
+
+            const adminCfg = document.getElementById('config-admin-sections');
+            const nonAdminNotice = document.getElementById('config-nonadmin-notice');
+            if (adminCfg) adminCfg.style.display = isAdmin ? 'block' : 'none';
+            if (nonAdminNotice) nonAdminNotice.style.display = isAdmin ? 'none' : 'block';
+
+            if (!isAdmin && (document.getElementById('aba-escala').classList.contains('ativa') || document.getElementById('aba-edicao').classList.contains('ativa'))) {
+                mudarAba('ponto');
+            }
+
             const ambSel = document.getElementById('ambient-select');
             if (ambSel) {
                 ambSel.innerHTML = listaAmbientes.map(a =>
-                    `<option value="${a.id}" ${ambienteAtual && a.id === ambienteAtual.id ? 'selected' : ''}>${a.nome}</option>`
+                    `<option value="${a.id}" ${ambienteAtual && a.id === ambienteAtual.id ? 'selected' : ''}>${a.nome} (${a.role})</option>`
                 ).join('');
             }
             const ambInput = document.getElementById('config-ambient-nome');
@@ -696,7 +780,7 @@
 
         function salvarFuncionariosStorage() {
             if (ambienteAtual) localStorage.setItem(obterChaveStorage('funcionarios'), JSON.stringify(funcionarios));
-            sincronizarConfigAmbiente({ funcionarios_config: funcionarios });
+            sincronizarConfigAmbiente({ funcionarios_config: funcionarios, staff_config: staffPool });
         }
         function salvarFechamentosConfig() {
             ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].forEach(dia => {
@@ -780,7 +864,13 @@
                 renderizarRelatorioEscalas();
             }
             if(id === 'escala') inicializarSeletorEscala();
-            if(id === 'config') renderizarInputsFechamento();
+            if(id === 'config') {
+                renderizarInputsFechamento();
+                if (isCurrentUserAdmin()) {
+                    carregarMembrosAmbiente();
+                    renderizarStaffPoolAssign();
+                }
+            }
             if(id === 'edicao') atualizarFormularioManual();
             renderizarTela();
         }
@@ -1295,8 +1385,149 @@
             if(!nome) return alert("Please enter the employee name.");
             if(funcionarios.find((f, idx) => f.cor.toLowerCase() === cor.toLowerCase() && idx !== i)) return alert(`This color is already in use. Choose a unique color.`);
             
-            if(i === -1) funcionarios.push({ nome, cor }); else { funcionarios[i] = { nome, cor }; document.getElementById('config-edit-index').value = -1; document.getElementById('btn-salvar-usuario').innerText = "Add Employee"; }
-            salvarFuncionariosStorage(); document.getElementById('config-nome').value = ''; carregarDadosGerais(true); alert("Employee saved successfully!");
+            if(i === -1) {
+                funcionarios.push({ nome, cor });
+                const poolIdx = staffPool.findIndex(s => s.nome.toLowerCase() === nome.toLowerCase());
+                if (poolIdx === -1) staffPool.push({ nome, cor });
+                else staffPool[poolIdx] = { nome, cor };
+            } else {
+                const oldName = funcionarios[i].nome;
+                funcionarios[i] = { nome, cor };
+                const poolIdx = staffPool.findIndex(s => s.nome.toLowerCase() === oldName.toLowerCase());
+                if (poolIdx === -1) staffPool.push({ nome, cor });
+                else staffPool[poolIdx] = { nome, cor };
+                document.getElementById('config-edit-index').value = -1;
+                document.getElementById('btn-salvar-usuario').innerText = "Add Employee";
+            }
+            if (usuarioLogado) usuarioLogado.staff_config = staffPool;
+            salvarFuncionariosStorage();
+            renderizarStaffPoolAssign();
+            document.getElementById('config-nome').value = '';
+            carregarDadosGerais(true);
+            alert("Employee saved successfully!");
+        }
+
+        function renderizarStaffPoolAssign() {
+            const container = document.getElementById('lista-staff-pool-assign');
+            if (!container) return;
+            if (staffPool.length === 0) {
+                container.innerHTML = `<div style="font-size:13px; color:#888;">No staff in your total pool yet. Add employees below first.</div>`;
+                return;
+            }
+            container.innerHTML = staffPool.map((s, idx) => {
+                const checked = funcionarios.some(f => f.nome.toLowerCase() === s.nome.toLowerCase()) ? 'checked' : '';
+                return `<label class="staff-assign-item" style="border-left: 5px solid ${s.cor};">
+                    <input type="checkbox" class="chk-staff-assign" value="${idx}" ${checked}>
+                    <span>${s.nome}</span>
+                </label>`;
+            }).join('');
+        }
+
+        async function salvarStaffAtribuidoAoAmbiente() {
+            const checkboxes = document.querySelectorAll('.chk-staff-assign:checked');
+            const selecionados = Array.from(checkboxes).map(chk => staffPool[Number(chk.value)]).filter(Boolean);
+            funcionarios = selecionados;
+            if (ambienteAtual) ambienteAtual.funcionarios_config = funcionarios;
+            await sincronizarConfigAmbiente({ funcionarios_config: funcionarios, staff_config: staffPool });
+            usuarioSelecionado = null;
+            usuariosSelecionadosCal = obterListaNomes();
+            usuariosSelecionadosRel = obterListaNomes();
+            carregarDadosGerais(true);
+            alert('Assigned staff updated for this ambient!');
+        }
+
+        async function sincronizarTodoStaffEmTodosAmbientes() {
+            if (staffPool.length === 0) return alert('Your total staff pool is empty. Add employees first.');
+            if (!confirm(`Sync all ${staffPool.length} staff member(s) to all ambients where you are Admin?`)) return;
+            try {
+                const res = await fetch('/api/ambient', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'sync_all_staff', staff_config: staffPool })
+                });
+                const data = await res.json();
+                if (!res.ok) return alert(data.erro || 'Error syncing staff.');
+                funcionarios = [...staffPool];
+                if (ambienteAtual) ambienteAtual.funcionarios_config = funcionarios;
+                renderizarStaffPoolAssign();
+                carregarDadosGerais(true);
+                alert(`Staff synced across ${data.synced_count} ambient(s)!`);
+            } catch (e) { alert('Error syncing staff.'); }
+        }
+
+        async function carregarMembrosAmbiente() {
+            const container = document.getElementById('lista-membros-ambiente');
+            if (!container) return;
+            try {
+                const res = await fetch('/api/members');
+                if (!res.ok) return;
+                const data = await res.json();
+                membrosAmbiente = data.members || [];
+                renderizarMembrosAmbiente();
+            } catch (e) {}
+        }
+
+        function renderizarMembrosAmbiente() {
+            const container = document.getElementById('lista-membros-ambiente');
+            if (!container) return;
+            container.innerHTML = membrosAmbiente.map(m => {
+                const isAdm = m.role === 'admin';
+                const nextRole = isAdm ? 'non-admin' : 'admin';
+                return `<div class="usuario-card" style="border-left-color: ${isAdm ? '#27ae60' : '#7f8c8d'};">
+                    <div>
+                        <strong>${m.nome}</strong> <span style="font-size:12px; opacity:0.75;">(@${m.username})</span>
+                        <span class="role-tag ${isAdm ? 'admin' : 'non-admin'}" style="margin-left:8px;">${m.role}</span>
+                    </div>
+                    <div>
+                        <button class="btn-editar-mini" onclick="alterarRoleMembro(${m.usuario_id}, '${nextRole}')">⇄ Make ${nextRole}</button>
+                        <button class="btn-acao-mini" onclick="removerMembroAmbiente(${m.usuario_id}, '${m.username}')">🗑️ Remove</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        async function adicionarMembroAmbiente() {
+            const username = document.getElementById('member-username').value.trim();
+            const role = document.getElementById('member-role').value;
+            if (!username) return alert('Enter a username.');
+            try {
+                const res = await fetch('/api/members', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, role })
+                });
+                const data = await res.json();
+                if (!res.ok) return alert(data.erro || 'Error adding user.');
+                document.getElementById('member-username').value = '';
+                membrosAmbiente = data.members || [];
+                renderizarMembrosAmbiente();
+                alert(`User @${username} added as ${role}!`);
+            } catch (e) { alert('Error adding user.'); }
+        }
+
+        async function alterarRoleMembro(usuarioId, newRole) {
+            try {
+                const res = await fetch('/api/members', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ usuario_id: usuarioId, role: newRole })
+                });
+                const data = await res.json();
+                if (!res.ok) return alert(data.erro || 'Error updating role.');
+                membrosAmbiente = data.members || [];
+                renderizarMembrosAmbiente();
+            } catch (e) { alert('Error updating role.'); }
+        }
+
+        async function removerMembroAmbiente(usuarioId, username) {
+            if (!confirm(`Remove @${username} from this ambient?`)) return;
+            try {
+                const res = await fetch(`/api/members?usuario_id=${usuarioId}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (!res.ok) return alert(data.erro || 'Error removing user.');
+                membrosAmbiente = data.members || [];
+                renderizarMembrosAmbiente();
+            } catch (e) { alert('Error removing user.'); }
         }
 
         function removerUsuario(i) {

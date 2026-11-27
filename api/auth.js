@@ -37,12 +37,14 @@ export default async function handler(req, res) {
                 user: {
                     id: session.usuario_id,
                     username: session.username,
-                    nome: session.usuario_nome
+                    nome: session.usuario_nome,
+                    staff_config: Array.isArray(session.staff_config) ? session.staff_config : []
                 },
                 ambient: {
                     id: session.ambiente_id,
                     nome: session.ambiente_nome,
-                    funcionarios_config: session.funcionarios_config || DEFAULT_EMPLOYEES,
+                    role: session.role,
+                    funcionarios_config: Array.isArray(session.funcionarios_config) ? session.funcionarios_config : [],
                     fechamentos_config: session.fechamentos_config || DEFAULT_CLOSINGS
                 },
                 ambients
@@ -69,7 +71,7 @@ export default async function handler(req, res) {
                 }
 
                 const { rows: users } = await sql`
-                    SELECT id, username, nome, senha_hash
+                    SELECT id, username, nome, senha_hash, staff_config
                     FROM usuarios
                     WHERE username = ${rawUser};
                 `;
@@ -106,13 +108,20 @@ export default async function handler(req, res) {
                 `;
 
                 setSessionCookie(res, token);
+                const activeAmb = ambients.find(a => a.id === activeAmbId);
                 return res.status(200).json({
                     authenticated: true,
-                    user: { id: user.id, username: user.username, nome: user.nome },
+                    user: {
+                        id: user.id,
+                        username: user.username,
+                        nome: user.nome,
+                        staff_config: Array.isArray(user.staff_config) ? user.staff_config : []
+                    },
                     ambient: {
                         id: ambRows[0].id,
                         nome: ambRows[0].nome,
-                        funcionarios_config: ambRows[0].funcionarios_config || DEFAULT_EMPLOYEES,
+                        role: activeAmb ? activeAmb.role : 'admin',
+                        funcionarios_config: Array.isArray(ambRows[0].funcionarios_config) ? ambRows[0].funcionarios_config : [],
                         fechamentos_config: ambRows[0].fechamentos_config || DEFAULT_CLOSINGS
                     },
                     ambients
@@ -175,11 +184,12 @@ export default async function handler(req, res) {
                 setSessionCookie(res, token);
                 return res.status(201).json({
                     authenticated: true,
-                    user: newUser,
+                    user: { ...newUser, staff_config: [] },
                     ambient: {
                         id: ambRows[0].id,
                         nome: ambRows[0].nome,
-                        funcionarios_config: ambRows[0].funcionarios_config || DEFAULT_EMPLOYEES,
+                        role: 'admin',
+                        funcionarios_config: Array.isArray(ambRows[0].funcionarios_config) ? ambRows[0].funcionarios_config : [],
                         fechamentos_config: ambRows[0].fechamentos_config || DEFAULT_CLOSINGS
                     },
                     ambients
@@ -209,13 +219,20 @@ export default async function handler(req, res) {
                     SELECT id, nome, funcionarios_config, fechamentos_config
                     FROM ambientes WHERE id = ${targetId};
                 `;
+                const switchedAmb = ambients.find(a => a.id === targetId);
                 return res.status(200).json({
                     authenticated: true,
-                    user: { id: session.usuario_id, username: session.username, nome: session.usuario_nome },
+                    user: {
+                        id: session.usuario_id,
+                        username: session.username,
+                        nome: session.usuario_nome,
+                        staff_config: Array.isArray(session.staff_config) ? session.staff_config : []
+                    },
                     ambient: {
                         id: ambRows[0].id,
                         nome: ambRows[0].nome,
-                        funcionarios_config: ambRows[0].funcionarios_config || DEFAULT_EMPLOYEES,
+                        role: switchedAmb ? switchedAmb.role : 'non-admin',
+                        funcionarios_config: Array.isArray(ambRows[0].funcionarios_config) ? ambRows[0].funcionarios_config : [],
                         fechamentos_config: ambRows[0].fechamentos_config || DEFAULT_CLOSINGS
                     },
                     ambients
@@ -248,8 +265,13 @@ export default async function handler(req, res) {
                 const ambients = await getUserAmbients(session.usuario_id);
                 return res.status(201).json({
                     authenticated: true,
-                    user: { id: session.usuario_id, username: session.username, nome: session.usuario_nome },
-                    ambient: newAmb,
+                    user: {
+                        id: session.usuario_id,
+                        username: session.username,
+                        nome: session.usuario_nome,
+                        staff_config: Array.isArray(session.staff_config) ? session.staff_config : []
+                    },
+                    ambient: { ...newAmb, role: 'admin' },
                     ambients
                 });
             }
